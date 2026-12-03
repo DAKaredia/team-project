@@ -6,6 +6,7 @@ import interface_adapter.logged_in.LoggedInViewModelListener;
 import interface_adapter.logout.LogoutController;
 import interface_adapter.connect_spotify.ConnectSpotifyController;
 import interface_adapter.disconnect_spotify.DisconnectSpotifyController;
+import interface_adapter.search_tracks.SearchTracksController;
 
 import javax.swing.*;
 import java.awt.*;
@@ -20,18 +21,27 @@ public class LoggedInView extends JPanel
     private LogoutController logoutController;
     private ConnectSpotifyController connectSpotifyController;
     private DisconnectSpotifyController disconnectSpotifyController;
+    private SearchTracksController searchTracksController;
 
     private final JLabel username;
     private final JLabel spotifyStatus;
 
+    private final JTextField searchField;
+    private final JButton search;
     private final JButton logOut;
     private final JButton connectSpotify;
     private final JButton disconnectSpotify;
+
+    private final JPanel content;
+    private SongCollectionView songCollectionView;
+
+    private String displayedUsername;
 
     public LoggedInView(LoggedInViewModel loggedInViewModel) {
 
         this.loggedInViewModel = loggedInViewModel;
         this.loggedInViewModel.addListener(this);
+        this.displayedUsername = loggedInViewModel.getState().getUsername();
 
         username = new JLabel(
                 "Logged in as " +
@@ -42,10 +52,15 @@ public class LoggedInView extends JPanel
                 "Spotify is not connected",
                 SwingConstants.CENTER);
 
+        searchField = new JTextField();
+        search = new JButton("Search");
         logOut = new JButton("Log Out");
         connectSpotify = new JButton("Connect Spotify");
         disconnectSpotify = new JButton("Disconnect Spotify");
 
+        // Pressing Enter in the search field searches, just like the Search button.
+        searchField.addActionListener(this);
+        search.addActionListener(this);
         logOut.addActionListener(this);
         connectSpotify.addActionListener(this);
         disconnectSpotify.addActionListener(this);
@@ -56,12 +71,12 @@ public class LoggedInView extends JPanel
         searchBar.setBorder(
                 BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
-        searchBar.add(new JTextField(), BorderLayout.CENTER);
+        searchBar.add(searchField, BorderLayout.CENTER);
 
         final JPanel searchActions =
                 new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
 
-        searchActions.add(new JButton("Search"));
+        searchActions.add(search);
         searchActions.add(connectSpotify);
         searchActions.add(disconnectSpotify);
         searchActions.add(logOut);
@@ -70,11 +85,12 @@ public class LoggedInView extends JPanel
 
         this.add(searchBar, BorderLayout.NORTH);
 
-        final JPanel emptyContent = new JPanel();
-        emptyContent.setPreferredSize(new Dimension(800, 500));
-        emptyContent.add(spotifyStatus);
+        content = new JPanel(new BorderLayout(0, 8));
+        content.setPreferredSize(new Dimension(800, 500));
+        content.setBorder(BorderFactory.createEmptyBorder(0, 12, 12, 12));
+        content.add(spotifyStatus, BorderLayout.NORTH);
 
-        this.add(emptyContent, BorderLayout.CENTER);
+        this.add(content, BorderLayout.CENTER);
 
         final JPanel footer = new JPanel(new BorderLayout());
 
@@ -93,7 +109,14 @@ public class LoggedInView extends JPanel
 
         Object source = evt.getSource();
 
-        if (source == logOut) {
+        if (source == search || source == searchField) {
+            if (searchTracksController != null) {
+                if (songCollectionView != null) {
+                    songCollectionView.showPending("Searching...");
+                }
+                searchTracksController.execute(searchField.getText());
+            }
+        } else if (source == logOut) {
             if (logoutController != null) {
                 logoutController.execute();
             }
@@ -124,10 +147,38 @@ public class LoggedInView extends JPanel
         this.disconnectSpotifyController = controller;
     }
 
+    public void setSearchTracksController(
+            SearchTracksController controller) {
+
+        this.searchTracksController = controller;
+    }
+
+    /**
+     * Places the song collection panel below the search bar.
+     *
+     * @param view the view that displays the current collection of songs
+     */
+    public void setSongCollectionView(SongCollectionView view) {
+
+        if (songCollectionView != null) {
+            content.remove(songCollectionView);
+        }
+        songCollectionView = view;
+        content.add(view, BorderLayout.CENTER);
+        content.revalidate();
+        content.repaint();
+    }
+
     @Override
     public void stateChanged() {
 
         LoggedInState state = loggedInViewModel.getState();
+
+        if (!state.getUsername().equals(displayedUsername)) {
+            // A different user is now shown, so drop the previous user's query.
+            displayedUsername = state.getUsername();
+            searchField.setText("");
+        }
 
         username.setText("Logged in as " + state.getUsername());
 

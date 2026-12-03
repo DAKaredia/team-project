@@ -9,10 +9,12 @@ public class Main {
                 .addLoginView()
                 .addSignupView()
                 .addLoggedInView()
+                .addSongCollectionView()
                 .addSignupUseCase()
                 .addLoginUseCase()
                 .addLogoutUseCase()
                 .addSpotifyUseCases()
+                .addSearchTracksUseCase()
                 .build();
 
         application.pack();

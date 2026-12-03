@@ -4,6 +4,7 @@ package app;
 import data_access.FileUserDataAccessObject;
 import data_access.InMemorySpotifyConnectionDataAccessObject;
 import data_access.spotify.SpotifyOAuthService;
+import data_access.spotify.SpotifyTrackSearchDataAccessObject;
 import entity.UserFactory;
 import interface_adapter.ViewManagerModel;
 import interface_adapter.connect_spotify.ConnectSpotifyController;
@@ -16,9 +17,12 @@ import interface_adapter.login.LoginPresenter;
 import interface_adapter.login.LoginViewModel;
 import interface_adapter.logout.LogoutController;
 import interface_adapter.logout.LogoutPresenter;
+import interface_adapter.search_tracks.SearchTracksController;
+import interface_adapter.search_tracks.SearchTracksPresenter;
 import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupPresenter;
 import interface_adapter.signup.SignupViewModel;
+import interface_adapter.song_collection.SongCollectionViewModel;
 import use_case.common.CurrentUserDataAccessInterface;
 import use_case.connect_spotify.ConnectSpotifyInputBoundary;
 import use_case.connect_spotify.ConnectSpotifyInteractor;
@@ -32,18 +36,29 @@ import use_case.login.LoginOutputBoundary;
 import use_case.logout.LogoutInputBoundary;
 import use_case.logout.LogoutInteractor;
 import use_case.logout.LogoutOutputBoundary;
+import use_case.search_tracks.SearchTracksInputBoundary;
+import use_case.search_tracks.SearchTracksInteractor;
+import use_case.search_tracks.SearchTracksOutputBoundary;
 import use_case.signup.SignupInputBoundary;
 import use_case.signup.SignupInteractor;
 import use_case.signup.SignupOutputBoundary;
 import view.LoggedInView;
 import view.LoginView;
 import view.SignupView;
+import view.SongCollectionView;
 import view.ViewManager;
 
 import javax.swing.*;
 import java.awt.*;
 
 public class AppBuilder {
+    /**
+     * How many songs a search shows: Spotify's per-request maximum, which also
+     * fits in the Logged In View's results table without scrolling.
+     */
+    private static final int SEARCH_RESULT_LIMIT =
+            SpotifyTrackSearchDataAccessObject.MAX_RESULTS_PER_REQUEST;
+
     private final JPanel cardPanel = new JPanel();
     private final CardLayout cardLayout = new CardLayout();
 
@@ -66,6 +81,8 @@ public class AppBuilder {
     private LoggedInViewModel loggedInViewModel;
     private LoggedInView loggedInView;
     private LoginView loginView;
+    private SongCollectionViewModel songCollectionViewModel;
+    private SongCollectionView songCollectionView;
 
     public AppBuilder() {
         cardPanel.setLayout(cardLayout);
@@ -89,6 +106,20 @@ public class AppBuilder {
         loggedInViewModel = new LoggedInViewModel();
         loggedInView = new LoggedInView(loggedInViewModel);
         cardPanel.add(loggedInView, LoggedInViewModel.VIEW_NAME);
+        return this;
+    }
+
+    /**
+     * Adds the Song Collection View inside the Logged In View. Any use case that shows
+     * a list of songs (search, playlists, ...) does so through its view model.
+     * Must be called after {@link #addLoggedInView()} and before the use cases that use it.
+     *
+     * @return this builder
+     */
+    public AppBuilder addSongCollectionView() {
+        songCollectionViewModel = new SongCollectionViewModel();
+        songCollectionView = new SongCollectionView(songCollectionViewModel);
+        loggedInView.setSongCollectionView(songCollectionView);
         return this;
     }
 
@@ -134,7 +165,8 @@ public class AppBuilder {
     public AppBuilder addLogoutUseCase() {
         final LogoutOutputBoundary logoutOutputBoundary =
                 new LogoutPresenter(
-                        viewManagerModel, loggedInViewModel, loginViewModel);
+                        viewManagerModel, loggedInViewModel, loginViewModel,
+                        songCollectionViewModel);
 
         final LogoutInputBoundary logoutInteractor =
                 new LogoutInteractor(
@@ -181,6 +213,30 @@ public class AppBuilder {
 
         loggedInView.setDisconnectSpotifyController(disconnectController);
 
+        return this;
+    }
+
+    /**
+     * Adds the Search Tracks Use Case to the application.
+     *
+     * @return this builder
+     */
+    public AppBuilder addSearchTracksUseCase() {
+        final SearchTracksOutputBoundary searchTracksPresenter =
+                new SearchTracksPresenter(songCollectionViewModel);
+
+        final SearchTracksInputBoundary searchTracksInteractor =
+                new SearchTracksInteractor(
+                        userDataAccessObject,
+                        spotifyConnectionDataAccessObject,
+                        new SpotifyTrackSearchDataAccessObject(),
+                        searchTracksPresenter,
+                        SEARCH_RESULT_LIMIT);
+
+        final SearchTracksController searchTracksController =
+                new SearchTracksController(searchTracksInteractor);
+
+        loggedInView.setSearchTracksController(searchTracksController);
         return this;
     }
 
