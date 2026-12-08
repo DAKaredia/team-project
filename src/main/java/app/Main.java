@@ -23,6 +23,7 @@ public class Main {
                 .addSpotifyLibraryUseCases()
                 .addGeneratePlaylistUseCase()
                 .addAnalyzeTracksUseCase()
+                .addExportSpotifyPlaylistUseCase()
                 .build();
 
         application.pack();

@@ -29,6 +29,9 @@ import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
+import interface_adapter.export_spotify_playlist.ExportSpotifyPlaylistController;
+import java.awt.Desktop;
+import java.net.URI;
 
 /**
  * Swing panel for Use Case 5: Generate Personalized Playlist.
@@ -57,6 +60,10 @@ public class GeneratePlaylistView extends JPanel implements GeneratePlaylistView
 
     private final DefaultTableModel tableModel;
     private final JTable resultsTable;
+    private ExportSpotifyPlaylistController exportController;
+
+    private final JButton exportButton = new JButton("Export to Spotify");
+    private final JLabel exportStatusLabel = new JLabel(" ");
 
     /**
      * Constructs the GeneratePlaylistView and subscribes to its ViewModel.
@@ -135,6 +142,9 @@ public class GeneratePlaylistView extends JPanel implements GeneratePlaylistView
         final JPanel buttonRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         buttonRow.add(generateButton);
         buttonRow.add(clearFiltersButton);
+        buttonRow.add(exportButton);
+
+        exportButton.setEnabled(false);
 
         gbc.gridx = 0;
         gbc.gridy = 3;
@@ -162,7 +172,12 @@ public class GeneratePlaylistView extends JPanel implements GeneratePlaylistView
 
     private JPanel buildStatusSection() {
         final JPanel footer = new JPanel(new BorderLayout());
-        footer.add(statusLabel, BorderLayout.WEST);
+
+        final JPanel labels = new JPanel(new java.awt.GridLayout(2, 1));
+        labels.add(statusLabel);
+        labels.add(exportStatusLabel);
+
+        footer.add(labels, BorderLayout.CENTER);
         return footer;
     }
 
@@ -187,6 +202,13 @@ public class GeneratePlaylistView extends JPanel implements GeneratePlaylistView
             }
         });
 
+        exportButton.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent evt) {
+                exportCurrentPlaylist();
+            }
+        });
+
         backButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent evt) {
@@ -201,14 +223,34 @@ public class GeneratePlaylistView extends JPanel implements GeneratePlaylistView
         if (controller == null) {
             return;
         }
+
         generateButton.setEnabled(false);
+
+        // Clear the previous generated playlist and export result.
+        final GeneratePlaylistState currentState = viewModel.getState();
+        currentState.setGeneratedPlaylist(null);
+        currentState.setSpotifyPlaylistUrl("");
+        currentState.setExportStatusMessage("");
+        currentState.setExportErrorMessage("");
+        currentState.setExporting(false);
+        currentState.setErrorMessage("");
+
+        // Save the cleared state without notifying listeners yet.
+        viewModel.setState(currentState);
+
+        // Display the loading message while generation runs.
         statusLabel.setForeground(Color.DARK_GRAY);
-        statusLabel.setText("Analyzing your taste and generating recommendations...");
+        statusLabel.setText(
+                "Analyzing your taste and generating recommendations...");
+
+        exportStatusLabel.setText(" ");
+        exportButton.setEnabled(false);
 
         final String name = playlistNameField.getText();
         final String genre = genreFilterField.getText();
         final String artist = artistFilterField.getText();
         final int size = ((Number) sizeSpinner.getValue()).intValue();
+
         final GeneratePlaylistSourceOption selectedSource =
                 (GeneratePlaylistSourceOption) sourceComboBox.getSelectedItem();
 
@@ -249,12 +291,79 @@ public class GeneratePlaylistView extends JPanel implements GeneratePlaylistView
         }
     }
 
+    public void setExportSpotifyPlaylistController(
+            ExportSpotifyPlaylistController controller) {
+        this.exportController = controller;
+    }
+
+    private void exportCurrentPlaylist() {
+        final GeneratePlaylistState state = viewModel.getState();
+
+        // If the playlist has already been exported, open it in Spotify.
+        if (!state.getSpotifyPlaylistUrl().isEmpty()) {
+            try {
+                if (Desktop.isDesktopSupported()) {
+                    Desktop.getDesktop().browse(
+                            new URI(state.getSpotifyPlaylistUrl()));
+                } else {
+                    exportStatusLabel.setText(
+                            "Open this Spotify URL: " + state.getSpotifyPlaylistUrl());
+                }
+            } catch (Exception ex) {
+                exportStatusLabel.setText(
+                        "Could not open Spotify: " + ex.getMessage());
+            }
+            return;
+        }
+
+        if (exportController == null
+                || state.getGeneratedPlaylist() == null
+                || state.isExporting()) {
+            return;
+        }
+
+        state.setExporting(true);
+        state.setExportErrorMessage("");
+        state.setExportStatusMessage(
+                "Creating your private Spotify playlist...");
+
+        viewModel.setState(state);
+        viewModel.fireStateChanged();
+
+        exportController.execute(state.getGeneratedPlaylist());
+    }
+
+    public void clearResults() {
+        viewModel.clear();
+
+        tableModel.setRowCount(0);
+
+        statusLabel.setForeground(Color.DARK_GRAY);
+        statusLabel.setText(" ");
+
+        exportStatusLabel.setText(" ");
+        exportButton.setText("Export to Spotify");
+        exportButton.setEnabled(false);
+
+        generateButton.setEnabled(true);
+    }
+
     @Override
     public void onGeneratePlaylistStateChanged(final GeneratePlaylistState state) {
         SwingUtilities.invokeLater(new Runnable() {
             @Override
             public void run() {
                 generateButton.setEnabled(true);
+
+                exportButton.setEnabled(
+                        state.getGeneratedPlaylist() != null && !state.isExporting());
+
+                exportButton.setText(state.getSpotifyPlaylistUrl().isEmpty()
+                        ? "Export to Spotify" : "Open in Spotify");
+
+                if (state.isExporting()) {
+                    exportButton.setEnabled(false);
+                }
 
                 tableModel.setRowCount(0);
                 for (GeneratePlaylistRow row : state.getRows()) {
@@ -279,6 +388,14 @@ public class GeneratePlaylistView extends JPanel implements GeneratePlaylistView
                     statusLabel.setText(state.getStatusMessage().isEmpty()
                             ? " "
                             : state.getStatusMessage());
+                }
+                if (!state.getExportErrorMessage().isEmpty()) {
+                    exportStatusLabel.setForeground(new Color(180, 35, 24));
+                    exportStatusLabel.setText(state.getExportErrorMessage());
+                } else {
+                    exportStatusLabel.setForeground(new Color(22, 110, 55));
+                    exportStatusLabel.setText(state.getExportStatusMessage().isEmpty()
+                            ? " " : state.getExportStatusMessage());
                 }
             }
         });

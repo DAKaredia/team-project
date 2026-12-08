@@ -17,6 +17,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
@@ -30,7 +31,7 @@ import javax.swing.ListSelectionModel;
 
 /**
  * Sidebar panel for the Library use case. Displays Liked Songs and user playlists,
- * and lets the user create/delete playlists or add/remove selected songs.
+ * and lets the user create/delete/export playlists or add/remove selected songs.
  */
 public class LibraryView extends JPanel implements LibraryViewModelListener {
 
@@ -38,12 +39,14 @@ public class LibraryView extends JPanel implements LibraryViewModelListener {
 
     private LibraryController controller;
     private Supplier<int[]> selectedSongRowsSupplier;
+    private Runnable importSpotifyAction;
+    private Consumer<String> exportPlaylistAction;
 
     private final DefaultListModel<PlaylistItem> listModel = new DefaultListModel<>();
     private final JList<PlaylistItem> playlistList = new JList<>(listModel);
 
     private final JButton importSpotifyButton = new JButton("Import from Spotify");
-    private Runnable importSpotifyAction;
+    private final JButton exportPlaylistButton = new JButton("Export to Spotify");
     private final JButton newPlaylistButton = new JButton("New Playlist");
     private final JButton deletePlaylistButton = new JButton("Delete Playlist");
     private final JButton addSongButton = new JButton("Add Song to Playlist");
@@ -70,8 +73,9 @@ public class LibraryView extends JPanel implements LibraryViewModelListener {
         playlistList.setFixedCellHeight(28);
         add(new JScrollPane(playlistList), BorderLayout.CENTER);
 
-        final JPanel controls = new JPanel(new GridLayout(5, 1, 0, 6));
+        final JPanel controls = new JPanel(new GridLayout(6, 1, 0, 6));
         controls.add(importSpotifyButton);
+        controls.add(exportPlaylistButton);
         controls.add(newPlaylistButton);
         controls.add(addSongButton);
         controls.add(removeSongButton);
@@ -93,6 +97,25 @@ public class LibraryView extends JPanel implements LibraryViewModelListener {
                 showLocalError("Spotify import is not available.");
             }
         });
+
+        exportPlaylistButton.addActionListener(evt -> {
+            if (exportPlaylistAction == null) {
+                showLocalError("Spotify export is not available.");
+                return;
+            }
+            final PlaylistItem selected = playlistList.getSelectedValue();
+            if (selected == null) {
+                showLocalError("Select a playlist to export.");
+                return;
+            }
+            if (selected.getTrackCount() <= 0) {
+                showLocalError("Cannot export an empty playlist.");
+                return;
+            }
+            showLocalStatus("Exporting \"" + selected.getName() + "\"...", Color.DARK_GRAY);
+            exportPlaylistAction.accept(selected.getId());
+        });
+
         playlistList.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent evt) {
@@ -259,12 +282,21 @@ public class LibraryView extends JPanel implements LibraryViewModelListener {
     }
 
     private void showLocalError(String message) {
-        statusLabel.setForeground(new Color(180, 35, 24));
+        showLocalStatus(message, new Color(180, 35, 24));
+    }
+
+    private void showLocalStatus(String message, Color color) {
+        statusLabel.setForeground(color);
         statusLabel.setText(message);
+        statusLabel.setToolTipText(message);
     }
 
     public void setImportSpotifyAction(Runnable action) {
         this.importSpotifyAction = action;
+    }
+
+    public void setExportPlaylistAction(Consumer<String> action) {
+        this.exportPlaylistAction = action;
     }
 
     public void setLibraryController(LibraryController controller) {
@@ -301,13 +333,12 @@ public class LibraryView extends JPanel implements LibraryViewModelListener {
         }
 
         if (!state.getErrorMessage().isEmpty()) {
-            statusLabel.setForeground(new Color(180, 35, 24));
-            statusLabel.setText(state.getErrorMessage());
+            showLocalStatus(state.getErrorMessage(), new Color(180, 35, 24));
         } else if (!state.getStatusMessage().isEmpty()) {
-            statusLabel.setForeground(new Color(22, 110, 55));
-            statusLabel.setText(state.getStatusMessage());
+            showLocalStatus(state.getStatusMessage(), new Color(22, 110, 55));
         } else {
             statusLabel.setText(" ");
+            statusLabel.setToolTipText(null);
         }
     }
 }

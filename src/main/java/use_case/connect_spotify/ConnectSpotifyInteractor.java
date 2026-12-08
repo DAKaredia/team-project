@@ -38,21 +38,19 @@ public class ConnectSpotifyInteractor
         try {
             SpotifyConnection connection = connectionDAO.get(userId);
 
-            // Reuse an existing valid connection.
-            if (connection != null && !connection.isExpired()) {
-                presenter.prepareSuccessView(
-                        connection.getDisplayName());
+            // A refresh token cannot grant new permissions. If this saved
+            // connection lacks the export scope, run OAuth again to request it.
+            if (connection != null && hasExportScope(connection.getScope())
+                    && !connection.isExpired()) {
+                presenter.prepareSuccessView(connection.getDisplayName());
                 return;
             }
 
-            // Refresh an expired connection when possible.
-            if (connection != null
+            if (connection != null && hasExportScope(connection.getScope())
                     && connection.getRefreshToken() != null) {
-
                 connection = spotifyOAuthService.refresh(connection);
-
             } else {
-                // No saved connection: start Spotify OAuth.
+                // First connection, or reauthorization to grant playlist export.
                 connection = spotifyOAuthService.connect();
             }
 
@@ -64,5 +62,19 @@ public class ConnectSpotifyInteractor
         } catch (Exception ex) {
             presenter.prepareFailView(ex.getMessage());
         }
+    }
+
+    private boolean hasExportScope(String scopes) {
+        if (scopes == null) {
+            return false;
+        }
+
+        for (String scope : scopes.split("\\s+")) {
+            if ("playlist-modify-private".equals(scope)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
