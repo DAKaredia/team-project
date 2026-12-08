@@ -109,7 +109,13 @@ public class SpotifyOAuthService {
                             "?response_type=code" +
                             "&client_id=" + encode(clientId) +
                             "&redirect_uri=" + encode(REDIRECT_URI) +
-                            "&scope=" + encode("user-read-private") +
+                            "&scope=" + encode(
+                            "user-read-private " +
+                                    "user-library-read " +
+                                    "playlist-read-private " +
+                                    "playlist-read-collaborative"
+                    ) +
+
                             "&state=" + encode(state) +
                             "&code_challenge_method=S256" +
                             "&code_challenge=" + encode(challenge);

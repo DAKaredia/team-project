@@ -18,6 +18,7 @@ public class Song {
     private final List<String> genres;
     private final int releaseYear;
     private final String isrc;
+    private final String albumArtworkUrl;
 
     /**
      * Convenience constructor when artist IDs, genres, or ISRC are not yet populated.
@@ -34,7 +35,7 @@ public class Song {
                 String album,
                 int releaseYear) {
         this(spotifyId, title, artists, Collections.emptyList(), album,
-                Collections.emptyList(), releaseYear, "");
+                Collections.emptyList(), releaseYear, "", "");
     }
 
     /**
@@ -58,6 +59,32 @@ public class Song {
                 List<String> genres,
                 int releaseYear,
                 String isrc) {
+        this(spotifyId, title, artists, artistIds, album, genres,
+                releaseYear, isrc, "");
+    }
+
+    /**
+     * Creates a fully populated Song entity, including optional album artwork.
+     *
+     * @param spotifyId Spotify track ID
+     * @param title track title
+     * @param artists artist names
+     * @param artistIds Spotify artist IDs
+     * @param album album name
+     * @param genres genres associated with the track's artists
+     * @param releaseYear release year, or 0 if unknown
+     * @param isrc International Standard Recording Code
+     * @param albumArtworkUrl URL of the album artwork, or empty if unavailable
+     */
+    public Song(String spotifyId,
+                String title,
+                List<String> artists,
+                List<String> artistIds,
+                String album,
+                List<String> genres,
+                int releaseYear,
+                String isrc,
+                String albumArtworkUrl) {
         if (spotifyId == null || spotifyId.trim().isEmpty()) {
             throw new IllegalArgumentException("Spotify ID cannot be empty");
         }
@@ -83,6 +110,7 @@ public class Song {
                 : Collections.unmodifiableList(new ArrayList<>(genres));
         this.releaseYear = releaseYear;
         this.isrc = isrc == null ? "" : isrc.trim();
+        this.albumArtworkUrl = albumArtworkUrl == null ? "" : albumArtworkUrl.trim();
     }
 
     public String getSpotifyId() {
@@ -133,6 +161,10 @@ public class Song {
 
     public String getIsrc() {
         return isrc;
+    }
+
+    public String getAlbumArtworkUrl() {
+        return albumArtworkUrl;
     }
 
     @Override
