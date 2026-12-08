@@ -51,6 +51,11 @@ public class LogoutPresenter implements LogoutOutputBoundary {
         songCollectionViewModel.setState(new SongCollectionState());
         songCollectionViewModel.notifyStateChanged();
 
+        // Do not leave the previous user's generated playlist on screen.
+        if (generatePlaylistViewModel != null) {
+            generatePlaylistViewModel.clear();
+        }
+
         final LoginState loginState = new LoginState();
         loginViewModel.setState(loginState);
         loginViewModel.notifyStateChanged();

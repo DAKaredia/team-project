@@ -30,7 +30,7 @@ class ConnectSpotifyInteractorTest {
                 "access-token",
                 "refresh-token",
                 expiresAt,
-                "user-read-private"
+                "user-read-private playlist-modify-private"
         );
     }
 
@@ -199,6 +199,48 @@ class ConnectSpotifyInteractorTest {
         interactor.execute();
 
         assertNull(dao.get("user-123"));
+    }
+
+    @Test
+    void existingConnectionWithoutExportScopeReauthorizesTest() {
+        SpotifyConnection oldConnection = new SpotifyConnection(
+                "spotify-123", "Paul", "old-access", "old-refresh",
+                System.currentTimeMillis() + 3600000, "user-read-private");
+        dao.save("user-123", oldConnection);
+
+        SpotifyConnection upgradedConnection = new SpotifyConnection(
+                "spotify-123", "Paul", "new-access", "new-refresh",
+                System.currentTimeMillis() + 3600000,
+                "user-read-private playlist-modify-private");
+
+        SpotifyOAuthService oauth = new SpotifyOAuthService("test") {
+            @Override
+            public SpotifyConnection connect() {
+                return upgradedConnection;
+            }
+
+            @Override
+            public SpotifyConnection refresh(SpotifyConnection connection) {
+                fail("A refresh token cannot grant a new permission.");
+                return null;
+            }
+        };
+
+        ConnectSpotifyOutputBoundary presenter = new ConnectSpotifyOutputBoundary() {
+            @Override
+            public void prepareSuccessView(String name) {
+                assertEquals("Paul", name);
+            }
+
+            @Override
+            public void prepareFailView(String error) {
+                fail("Reauthorization should succeed: " + error);
+            }
+        };
+
+        new ConnectSpotifyInteractor(currentUser, dao, oauth, presenter).execute();
+
+        assertSame(upgradedConnection, dao.get("user-123"));
     }
 
     private static class FakeSpotifyConnectionDataAccessObject

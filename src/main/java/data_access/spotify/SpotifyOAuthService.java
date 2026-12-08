@@ -113,7 +113,8 @@ public class SpotifyOAuthService {
                             "user-read-private " +
                                     "user-library-read " +
                                     "playlist-read-private " +
-                                    "playlist-read-collaborative"
+                                    "playlist-read-collaborative " +
+                                    "playlist-modify-private"
                     ) +
 
                             "&state=" + encode(state) +

@@ -108,6 +108,14 @@ import view.LoginView;
 import view.SignupView;
 import view.SongCollectionView;
 import view.ViewManager;
+import data_access.spotify.SpotifyPlaylistExportDataAccessObject;
+
+import interface_adapter.export_spotify_playlist.ExportSpotifyPlaylistController;
+import interface_adapter.export_spotify_playlist.ExportSpotifyPlaylistPresenter;
+
+import use_case.export_spotify_playlist.ExportSpotifyPlaylistInputBoundary;
+import use_case.export_spotify_playlist.ExportSpotifyPlaylistInteractor;
+import use_case.export_spotify_playlist.ExportSpotifyPlaylistOutputBoundary;
 
 public class AppBuilder {
     private static final String SPOTIFY_CLIENT_ID =
@@ -159,6 +167,19 @@ public class AppBuilder {
                     new SpotifyLibraryDataAccessObject(), "spotify_library_cache.json");
     private final FilePlaylistDataAccessObject playlistDataAccessObject =
             new FilePlaylistDataAccessObject("playlists.json");
+    final ExportSpotifyPlaylistOutputBoundary presenter =
+            new ExportSpotifyPlaylistPresenter(generatePlaylistViewModel);
+
+    final ExportSpotifyPlaylistInputBoundary interactor =
+            new ExportSpotifyPlaylistInteractor(
+                    userDataAccessObject,
+                    spotifyConnectionDataAccessObject,
+                    new SpotifyOAuthService(SPOTIFY_CLIENT_ID),
+                    new SpotifyPlaylistExportDataAccessObject(),
+                    presenter);
+
+    final ExportSpotifyPlaylistController controller =
+            new ExportSpotifyPlaylistController(interactor);
 
     public AppBuilder() {
         cardPanel.setLayout(cardLayout);
@@ -310,7 +331,7 @@ public class AppBuilder {
         final LogoutOutputBoundary logoutOutputBoundary =
                 new LogoutPresenter(
                         viewManagerModel, loggedInViewModel, loginViewModel,
-                        songCollectionViewModel);
+                        songCollectionViewModel, generatePlaylistViewModel);
 
         final LogoutInputBoundary logoutInteractor =
                 new LogoutInteractor(
@@ -389,6 +410,8 @@ public class AppBuilder {
         generatePlaylistView.setBackAction(new Runnable() {
             @Override
             public void run() {
+                generatePlaylistView.clearResults();
+
                 viewManagerModel.setState(LoggedInViewModel.VIEW_NAME);
                 viewManagerModel.notifyViewChanged();
             }
@@ -397,7 +420,9 @@ public class AppBuilder {
             loggedInView.setGeneratePlaylistAction(new Runnable() {
                 @Override
                 public void run() {
+                    generatePlaylistView.clearResults();
                     refreshGeneratePlaylistSourceOptions();
+
                     viewManagerModel.setState(GeneratePlaylistViewModel.VIEW_NAME);
                     viewManagerModel.notifyViewChanged();
                 }
@@ -431,13 +456,43 @@ public class AppBuilder {
                 new SpotifyCandidateSongDAO(new Supplier<String>() {
                     @Override
                     public String get() {
-                        final String userId = userDataAccessObject.getCurrentUserId();
+                        final String userId =
+                                userDataAccessObject.getCurrentUserId();
+
                         if (userId == null) {
                             return null;
                         }
-                        final SpotifyConnection conn =
+
+                        SpotifyConnection connection =
                                 spotifyConnectionDataAccessObject.get(userId);
-                        return conn == null ? null : conn.getAccessToken();
+
+                        if (connection == null) {
+                            return null;
+                        }
+
+                        // Reuse the token if it is still valid.
+                        if (!connection.isExpired()) {
+                            return connection.getAccessToken();
+                        }
+
+                        // Refresh an expired token before searching Spotify.
+                        try {
+                            final SpotifyOAuthService oauthService =
+                                    new SpotifyOAuthService(SPOTIFY_CLIENT_ID);
+
+                            connection = oauthService.refresh(connection);
+
+                            spotifyConnectionDataAccessObject.save(
+                                    userId, connection);
+
+                            return connection.getAccessToken();
+
+                        } catch (Exception ex) {
+                            System.err.println(
+                                    "Could not refresh Spotify token: "
+                                            + ex.getMessage());
+                            return null;
+                        }
                     }
                 });
 
@@ -471,6 +526,28 @@ public class AppBuilder {
                                 sourceId, likedSongsDataAccess));
 
         generatePlaylistView.setGeneratePlaylistController(controller);
+        return this;
+    }
+
+    /**
+     * Adds the use case that exports the most recently generated playlist to Spotify.
+     */
+    public AppBuilder addExportSpotifyPlaylistUseCase() {
+        final ExportSpotifyPlaylistOutputBoundary presenter =
+                new ExportSpotifyPlaylistPresenter(generatePlaylistViewModel);
+
+        final ExportSpotifyPlaylistInputBoundary interactor =
+                new ExportSpotifyPlaylistInteractor(
+                        userDataAccessObject,
+                        spotifyConnectionDataAccessObject,
+                        new SpotifyOAuthService(SPOTIFY_CLIENT_ID),
+                        new SpotifyPlaylistExportDataAccessObject(),
+                        presenter);
+
+        final ExportSpotifyPlaylistController controller =
+                new ExportSpotifyPlaylistController(interactor);
+
+        generatePlaylistView.setExportSpotifyPlaylistController(controller);
         return this;
     }
 
