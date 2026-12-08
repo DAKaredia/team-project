@@ -13,6 +13,7 @@ public class Main {
                 .addSongCollectionView()
                 .addLibraryView()
                 .addGeneratePlaylistView()
+                .addAnalyzeTracksView()
                 .addSignupUseCase()
                 .addLoginUseCase()
                 .addLogoutUseCase()
@@ -21,6 +22,7 @@ public class Main {
                 .addLibraryUseCase()
                 .addSpotifyLibraryUseCases()
                 .addGeneratePlaylistUseCase()
+                .addAnalyzeTracksUseCase()
                 .build();
 
         application.pack();

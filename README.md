@@ -18,6 +18,7 @@ Music Explorer is a desktop music discovery and playlist management app built wi
 - As a user, I want to be able to find other songs similar to those I like so I can expand my library.
 - As a user, I want to be able to create and save playlists so I can group together songs I like.
 - As a user, I want to be able to export playlists to Spotify so I can listen to them.
+- As a user, I want to be able to see which artists appear most in my songs so I can understand my listening taste.
 
 ---
 
@@ -226,6 +227,33 @@ Music Explorer is a desktop music discovery and playlist management app built wi
 - 6a. The song table is currently displaying search results rather than an editable playlist. Remove from Playlist is disabled in the context menu and rejected if triggered from the sidebar.
 - 9a. The user logs out. The library sidebar is cleared so the next user does not see the previous user's playlists.
 
+### 7. Analyze Tracks
+**Primary Actor:** User
+
+**Preconditions:**
+- The user is logged in and on the logged-in screen.
+- The song table shows at least one track (for example, search results, Liked Songs, or a saved playlist).
+
+**Trigger:**
+- The user clicks Analyze Tracks on the logged-in screen.
+
+**Success Outcome:**
+- A new screen shows a pie chart of how often each artist appears in the tracks currently shown in the song table.
+
+**Main Success Scenario:**
+1. The user opens a collection of songs in the song table, such as search results or a playlist.
+2. The user can type in the Filter bar to narrow the songs that are shown.
+3. The user clicks Analyze Tracks.
+4. The application collects the tracks currently shown in the song table, after any filter is applied.
+5. The application counts how many tracks each artist appears on, counting an artist once per song, and orders the artists from most to least frequent (ties alphabetically).
+6. The application opens the Analyze Tracks screen and shows an `Artist Frequency` pie chart. Each slice is labeled with the artist, track count, and percentage, and the message below the chart reads `N artists across M tracks`.
+7. The user clicks Back to return to the logged-in screen, with the song table unchanged.
+
+**Extensions:**
+- 4a. The song table shows no tracks, or the filter hides all of them. The application opens the Analyze Tracks screen with an empty chart and the message `There are no tracks to analyze. Search for songs or open a playlist first.`
+- 5a. A song lists the same artist more than once. The application counts that artist only once for that song.
+- 6a. More than 10 different artists appear. The application shows the 10 most frequent artists as their own slices and groups the rest into an `Other (N more)` slice.
+
 ---
 
 ## Minimal Viable Product (MVP)
@@ -237,6 +265,7 @@ Music Explorer is a desktop music discovery and playlist management app built wi
 | Arjun Alwe | Use Case 4: Generate Personalized Playlist |
 | Dayyan Karedia | Use Case 5: Export Playlist to Spotify |
 | Arjun Alwe | Use Case 6: Library |
+| Mandon Kahn | Use Case 7: Analyze Tracks |
 
 ---
 
