@@ -321,7 +321,8 @@ Immutable 9-dimensional audio profile for a track (acousticness, danceability, e
 ### Steps
 1. Clone the repository and go into it:
    ```bash
-   git clone [https://github.com/DAKaredia/team-project.git](https://github.com/DAKaredia/team-project.git)
+   git clone [https://github.com/DAKaredia/team-project.git]
+   (https://github.com/DAKaredia/team-project.git)
    cd team-project
    ```
 2. Build the app:
