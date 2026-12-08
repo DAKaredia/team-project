@@ -42,6 +42,8 @@ public class LibraryView extends JPanel implements LibraryViewModelListener {
     private final DefaultListModel<PlaylistItem> listModel = new DefaultListModel<>();
     private final JList<PlaylistItem> playlistList = new JList<>(listModel);
 
+    private final JButton importSpotifyButton = new JButton("Import from Spotify");
+    private Runnable importSpotifyAction;
     private final JButton newPlaylistButton = new JButton("New Playlist");
     private final JButton deletePlaylistButton = new JButton("Delete Playlist");
     private final JButton addSongButton = new JButton("Add Song to Playlist");
@@ -68,7 +70,8 @@ public class LibraryView extends JPanel implements LibraryViewModelListener {
         playlistList.setFixedCellHeight(28);
         add(new JScrollPane(playlistList), BorderLayout.CENTER);
 
-        final JPanel controls = new JPanel(new GridLayout(4, 1, 0, 6));
+        final JPanel controls = new JPanel(new GridLayout(5, 1, 0, 6));
+        controls.add(importSpotifyButton);
         controls.add(newPlaylistButton);
         controls.add(addSongButton);
         controls.add(removeSongButton);
@@ -83,6 +86,13 @@ public class LibraryView extends JPanel implements LibraryViewModelListener {
     }
 
     private void wireListeners() {
+        importSpotifyButton.addActionListener(evt -> {
+            if (importSpotifyAction != null) {
+                importSpotifyAction.run();
+            } else {
+                showLocalError("Spotify import is not available.");
+            }
+        });
         playlistList.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent evt) {
@@ -253,8 +263,18 @@ public class LibraryView extends JPanel implements LibraryViewModelListener {
         statusLabel.setText(message);
     }
 
+    public void setImportSpotifyAction(Runnable action) {
+        this.importSpotifyAction = action;
+    }
+
     public void setLibraryController(LibraryController controller) {
         this.controller = controller;
+    }
+
+    public void refreshLibrary() {
+        if (controller != null) {
+            controller.loadLibrary();
+        }
     }
 
     public void setSelectedSongRowsSupplier(Supplier<int[]> selectedSongRowsSupplier) {

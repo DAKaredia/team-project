@@ -190,6 +190,7 @@ public class FilePlaylistDataAccessObject implements PlaylistDataAccessInterface
         obj.add("genres", toJsonArray(song.getGenres()));
         obj.addProperty("releaseYear", song.getReleaseYear());
         obj.addProperty("isrc", song.getIsrc());
+        obj.addProperty("albumArtworkUrl", song.getAlbumArtworkUrl());
         return obj;
     }
 
@@ -202,7 +203,9 @@ public class FilePlaylistDataAccessObject implements PlaylistDataAccessInterface
                 obj.has("album") ? obj.get("album").getAsString() : "",
                 fromJsonArray(obj, "genres"),
                 obj.has("releaseYear") ? obj.get("releaseYear").getAsInt() : 0,
-                obj.has("isrc") ? obj.get("isrc").getAsString() : ""
+                obj.has("isrc") ? obj.get("isrc").getAsString() : "",
+                obj.has("albumArtworkUrl")
+                        ? obj.get("albumArtworkUrl").getAsString() : ""
         );
     }
 

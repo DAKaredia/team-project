@@ -34,15 +34,12 @@ public class LoggedInView extends JPanel
 
     private final JPanel content;
     private SongCollectionView songCollectionView;
+    private LibraryView libraryView;
 
     private String displayedUsername;
 
     private final JButton generatePlaylistButton;
     private Runnable generatePlaylistAction;
-
-    private LibraryView libraryView;
-    private Runnable onUserLoggedInAction;
-    private Runnable onUserLoggedOutAction;
 
     public LoggedInView(LoggedInViewModel loggedInViewModel) {
 
@@ -187,23 +184,35 @@ public class LoggedInView extends JPanel
         content.repaint();
     }
 
+    /** Places the saved-playlist library beside the shared song table. */
+    public void setLibraryView(LibraryView view) {
+        if (libraryView != null) {
+            content.remove(libraryView);
+        }
+        libraryView = view;
+        if (libraryView != null) {
+            content.add(libraryView, BorderLayout.WEST);
+        }
+        content.revalidate();
+        content.repaint();
+    }
+
     @Override
     public void stateChanged() {
+
         LoggedInState state = loggedInViewModel.getState();
 
         if (!state.getUsername().equals(displayedUsername)) {
+            // A different user is now shown, so drop the previous user's query.
             displayedUsername = state.getUsername();
             searchField.setText("");
-            if (displayedUsername.isEmpty()) {
-                if (onUserLoggedOutAction != null) {
-                    onUserLoggedOutAction.run();
-                }
-            } else if (onUserLoggedInAction != null) {
-                onUserLoggedInAction.run();
+            if (libraryView != null) {
+                libraryView.refreshLibrary();
             }
         }
 
         username.setText("Logged in as " + state.getUsername());
+
         updateSpotifyStatus();
     }
 
@@ -234,28 +243,5 @@ public class LoggedInView extends JPanel
 
     public void setGeneratePlaylistAction(Runnable generatePlaylistAction) {
         this.generatePlaylistAction = generatePlaylistAction;
-    }
-
-    /**
-     * Places the Library sidebar to the left of the Song Collection View.
-     *
-     * @param view the library sidebar view
-     */
-    public void setLibraryView(LibraryView view) {
-        if (libraryView != null) {
-            content.remove(libraryView);
-        }
-        libraryView = view;
-        content.add(view, BorderLayout.WEST);
-        content.revalidate();
-        content.repaint();
-    }
-
-    public void setOnUserLoggedInAction(Runnable onUserLoggedInAction) {
-        this.onUserLoggedInAction = onUserLoggedInAction;
-    }
-
-    public void setOnUserLoggedOutAction(Runnable onUserLoggedOutAction) {
-        this.onUserLoggedOutAction = onUserLoggedOutAction;
     }
 }
