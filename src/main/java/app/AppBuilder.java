@@ -1,16 +1,16 @@
-
 package app;
 
 import data_access.CachingAudioFeatureDAO;
 import data_access.FilePlaylistDataAccessObject;
 import data_access.FileUserDataAccessObject;
 import data_access.ReccoBeatsAudioFeatureDAO;
-import data_access.spotify.FileSpotifyConnectionDataAccessObject;
 import data_access.spotify.CachingSpotifyLibraryDAO;
+import data_access.spotify.FileSpotifyConnectionDataAccessObject;
 import data_access.spotify.PlaylistBackedLikedSongsDAO;
-import data_access.spotify.SpotifyLibraryDataAccessObject;
 import data_access.spotify.SpotifyCandidateSongDAO;
+import data_access.spotify.SpotifyLibraryDataAccessObject;
 import data_access.spotify.SpotifyOAuthService;
+import data_access.spotify.SpotifyPlaylistExportDataAccessObject;
 import data_access.spotify.SpotifyTrackSearchDataAccessObject;
 import entity.Playlist;
 import entity.Song;
@@ -24,6 +24,9 @@ import interface_adapter.connect_spotify.ConnectSpotifyController;
 import interface_adapter.connect_spotify.ConnectSpotifyPresenter;
 import interface_adapter.disconnect_spotify.DisconnectSpotifyController;
 import interface_adapter.disconnect_spotify.DisconnectSpotifyPresenter;
+import interface_adapter.export_spotify_playlist.ExportSpotifyPlaylistController;
+import interface_adapter.export_spotify_playlist.ExportSpotifyPlaylistPresenter;
+import interface_adapter.export_spotify_playlist.LibraryExportSpotifyPlaylistPresenter;
 import interface_adapter.generate_playlist.GeneratePlaylistController;
 import interface_adapter.generate_playlist.GeneratePlaylistPresenter;
 import interface_adapter.generate_playlist.GeneratePlaylistSourceOption;
@@ -33,9 +36,6 @@ import interface_adapter.import_spotify_collection.ImportSpotifyCollectionPresen
 import interface_adapter.library.LibraryController;
 import interface_adapter.library.LibraryPresenter;
 import interface_adapter.library.LibraryViewModel;
-import interface_adapter.view_spotify_library.SpotifyLibraryViewModel;
-import interface_adapter.view_spotify_library.ViewSpotifyLibraryController;
-import interface_adapter.view_spotify_library.ViewSpotifyLibraryPresenter;
 import interface_adapter.logged_in.LoggedInViewModel;
 import interface_adapter.login.LoginController;
 import interface_adapter.login.LoginPresenter;
@@ -48,10 +48,20 @@ import interface_adapter.signup.SignupController;
 import interface_adapter.signup.SignupPresenter;
 import interface_adapter.signup.SignupViewModel;
 import interface_adapter.song_collection.SongCollectionViewModel;
+import interface_adapter.view_spotify_library.SpotifyLibraryViewModel;
+import interface_adapter.view_spotify_library.ViewSpotifyLibraryController;
+import interface_adapter.view_spotify_library.ViewSpotifyLibraryPresenter;
 import java.awt.CardLayout;
+import java.awt.Desktop;
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
 import java.util.function.Supplier;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
@@ -66,27 +76,26 @@ import use_case.connect_spotify.ConnectSpotifyOutputBoundary;
 import use_case.disconnect_spotify.DisconnectSpotifyInputBoundary;
 import use_case.disconnect_spotify.DisconnectSpotifyInteractor;
 import use_case.disconnect_spotify.DisconnectSpotifyOutputBoundary;
+import use_case.export_spotify_playlist.ExportSpotifyPlaylistInputBoundary;
+import use_case.export_spotify_playlist.ExportSpotifyPlaylistInteractor;
+import use_case.export_spotify_playlist.ExportSpotifyPlaylistOutputBoundary;
 import use_case.generate_playlist.AudioFeatureDataAccessInterface;
 import use_case.generate_playlist.CandidateSongDataAccessInterface;
 import use_case.generate_playlist.GeneratePlaylistInputBoundary;
 import use_case.generate_playlist.GeneratePlaylistInteractor;
 import use_case.generate_playlist.GeneratePlaylistOutputBoundary;
 import use_case.generate_playlist.LikedSongsDataAccessInterface;
-import use_case.library.LibraryInputBoundary;
-import use_case.library.LibraryInteractor;
-import use_case.library.LibraryOutputBoundary;
-import use_case.import_spotify_collection.ImportSpotifyCollectionInputBoundary;
-import use_case.import_spotify_collection.ImportSpotifyCollectionInteractor;
-import use_case.import_spotify_collection.ImportSpotifyCollectionOutputBoundary;
-import use_case.view_spotify_library.SpotifyLibraryDataAccessInterface;
-import use_case.view_spotify_library.ViewSpotifyLibraryInputBoundary;
-import use_case.view_spotify_library.ViewSpotifyLibraryInteractor;
-import use_case.view_spotify_library.ViewSpotifyLibraryOutputBoundary;
 import use_case.generate_playlist.scoring.AudioVectorScorer;
 import use_case.generate_playlist.scoring.CompositeSimilarityScorer;
 import use_case.generate_playlist.scoring.EraProximityScorer;
 import use_case.generate_playlist.scoring.GenreJaccardScorer;
 import use_case.generate_playlist.scoring.KMeansClusterer;
+import use_case.import_spotify_collection.ImportSpotifyCollectionInputBoundary;
+import use_case.import_spotify_collection.ImportSpotifyCollectionInteractor;
+import use_case.import_spotify_collection.ImportSpotifyCollectionOutputBoundary;
+import use_case.library.LibraryInputBoundary;
+import use_case.library.LibraryInteractor;
+import use_case.library.LibraryOutputBoundary;
 import use_case.login.LoginInputBoundary;
 import use_case.login.LoginInteractor;
 import use_case.login.LoginOutputBoundary;
@@ -99,23 +108,19 @@ import use_case.search_tracks.SearchTracksOutputBoundary;
 import use_case.signup.SignupInputBoundary;
 import use_case.signup.SignupInteractor;
 import use_case.signup.SignupOutputBoundary;
+import use_case.view_spotify_library.SpotifyLibraryDataAccessInterface;
+import use_case.view_spotify_library.ViewSpotifyLibraryInputBoundary;
+import use_case.view_spotify_library.ViewSpotifyLibraryInteractor;
+import use_case.view_spotify_library.ViewSpotifyLibraryOutputBoundary;
 import view.AnalyzeTracksView;
 import view.GeneratePlaylistView;
 import view.LibraryView;
-import view.SpotifyLibraryView;
 import view.LoggedInView;
 import view.LoginView;
 import view.SignupView;
 import view.SongCollectionView;
+import view.SpotifyLibraryView;
 import view.ViewManager;
-import data_access.spotify.SpotifyPlaylistExportDataAccessObject;
-
-import interface_adapter.export_spotify_playlist.ExportSpotifyPlaylistController;
-import interface_adapter.export_spotify_playlist.ExportSpotifyPlaylistPresenter;
-
-import use_case.export_spotify_playlist.ExportSpotifyPlaylistInputBoundary;
-import use_case.export_spotify_playlist.ExportSpotifyPlaylistInteractor;
-import use_case.export_spotify_playlist.ExportSpotifyPlaylistOutputBoundary;
 
 public class AppBuilder {
     private static final String SPOTIFY_CLIENT_ID =
@@ -167,19 +172,15 @@ public class AppBuilder {
                     new SpotifyLibraryDataAccessObject(), "spotify_library_cache.json");
     private final FilePlaylistDataAccessObject playlistDataAccessObject =
             new FilePlaylistDataAccessObject("playlists.json");
-    final ExportSpotifyPlaylistOutputBoundary presenter =
-            new ExportSpotifyPlaylistPresenter(generatePlaylistViewModel);
-
-    final ExportSpotifyPlaylistInputBoundary interactor =
-            new ExportSpotifyPlaylistInteractor(
-                    userDataAccessObject,
-                    spotifyConnectionDataAccessObject,
-                    new SpotifyOAuthService(SPOTIFY_CLIENT_ID),
-                    new SpotifyPlaylistExportDataAccessObject(),
-                    presenter);
-
-    final ExportSpotifyPlaylistController controller =
-            new ExportSpotifyPlaylistController(interactor);
+    private final ExecutorService exportExecutor =
+            Executors.newSingleThreadExecutor(new ThreadFactory() {
+                @Override
+                public Thread newThread(Runnable runnable) {
+                    final Thread thread = new Thread(runnable, "library-export-worker");
+                    thread.setDaemon(true);
+                    return thread;
+                }
+            });
 
     public AppBuilder() {
         cardPanel.setLayout(cardLayout);
@@ -220,10 +221,48 @@ public class AppBuilder {
         return this;
     }
 
-    /** Creates the saved-playlist sidebar without changing the song table. */
+    /** Creates the saved-playlist sidebar and wires the shared song table's row context menu. */
     public AppBuilder addLibraryView() {
         libraryViewModel = new LibraryViewModel();
         libraryView = new LibraryView(libraryViewModel);
+        if (songCollectionView != null) {
+            songCollectionView.setAddToPlaylistAction(new Runnable() {
+                @Override
+                public void run() {
+                    libraryView.promptAddSelectedSongsToPlaylist();
+                }
+            });
+            songCollectionView.setNewPlaylistFromSelectionAction(new Runnable() {
+                @Override
+                public void run() {
+                    libraryView.promptCreatePlaylistFromSelectedSongs();
+                }
+            });
+            songCollectionView.setRemoveFromPlaylistAction(new Runnable() {
+                @Override
+                public void run() {
+                    libraryView.removeSelectedSongs();
+                }
+            });
+            songCollectionView.setRecommendSelectionAction(new Runnable() {
+                @Override
+                public void run() {
+                    openGeneratePlaylistScreen(true);
+                }
+            });
+            songCollectionView.setOpenInSpotifyAction(new Runnable() {
+                @Override
+                public void run() {
+                    openFirstSelectedSongInSpotify();
+                }
+            });
+            songCollectionView.setCopySongInfoAction(new Runnable() {
+                @Override
+                public void run() {
+                    copySelectedSongsToClipboard();
+                }
+            });
+        }
         loggedInView.setLibraryView(libraryView);
         return this;
     }
@@ -411,6 +450,7 @@ public class AppBuilder {
             @Override
             public void run() {
                 generatePlaylistView.clearResults();
+                libraryControllerRefresh();
 
                 viewManagerModel.setState(LoggedInViewModel.VIEW_NAME);
                 viewManagerModel.notifyViewChanged();
@@ -420,11 +460,7 @@ public class AppBuilder {
             loggedInView.setGeneratePlaylistAction(new Runnable() {
                 @Override
                 public void run() {
-                    generatePlaylistView.clearResults();
-                    refreshGeneratePlaylistSourceOptions();
-
-                    viewManagerModel.setState(GeneratePlaylistViewModel.VIEW_NAME);
-                    viewManagerModel.notifyViewChanged();
+                    openGeneratePlaylistScreen(false);
                 }
             });
         }
@@ -516,10 +552,7 @@ public class AppBuilder {
                         new Supplier<List<Song>>() {
                             @Override
                             public List<Song> get() {
-                                if (songCollectionViewModel == null) {
-                                    return Collections.emptyList();
-                                }
-                                return songCollectionViewModel.getState().getSourceSongs();
+                                return getVisibleSongsFromCollectionView();
                             }
                         },
                         sourceId -> resolveGeneratePlaylistSource(
@@ -530,63 +563,124 @@ public class AppBuilder {
     }
 
     /**
-     * Adds the use case that exports the most recently generated playlist to Spotify.
+     * Adds the use case that exports generated or saved playlists to Spotify.
      */
     public AppBuilder addExportSpotifyPlaylistUseCase() {
-        final ExportSpotifyPlaylistOutputBoundary presenter =
+        final ExportSpotifyPlaylistOutputBoundary generatePresenter =
                 new ExportSpotifyPlaylistPresenter(generatePlaylistViewModel);
 
-        final ExportSpotifyPlaylistInputBoundary interactor =
+        final ExportSpotifyPlaylistInputBoundary generateInteractor =
                 new ExportSpotifyPlaylistInteractor(
                         userDataAccessObject,
                         spotifyConnectionDataAccessObject,
                         new SpotifyOAuthService(SPOTIFY_CLIENT_ID),
                         new SpotifyPlaylistExportDataAccessObject(),
-                        presenter);
+                        generatePresenter);
 
-        final ExportSpotifyPlaylistController controller =
-                new ExportSpotifyPlaylistController(interactor);
+        final ExportSpotifyPlaylistController generateExportController =
+                new ExportSpotifyPlaylistController(generateInteractor);
 
-        generatePlaylistView.setExportSpotifyPlaylistController(controller);
+        generatePlaylistView.setExportSpotifyPlaylistController(generateExportController);
+
+        if (libraryView != null && libraryViewModel != null) {
+            final ExportSpotifyPlaylistOutputBoundary libraryPresenter =
+                    new LibraryExportSpotifyPlaylistPresenter(libraryViewModel);
+            final ExportSpotifyPlaylistInputBoundary libraryInteractor =
+                    new ExportSpotifyPlaylistInteractor(
+                            userDataAccessObject,
+                            spotifyConnectionDataAccessObject,
+                            new SpotifyOAuthService(SPOTIFY_CLIENT_ID),
+                            new SpotifyPlaylistExportDataAccessObject(),
+                            libraryPresenter);
+            final ExportSpotifyPlaylistController libraryExportController =
+                    new ExportSpotifyPlaylistController(libraryInteractor);
+
+            libraryView.setExportPlaylistAction(playlistId -> {
+                final Playlist playlist = resolveLibraryPlaylistForExport(playlistId);
+                if (playlist == null || playlist.getSongs().isEmpty()) {
+                    libraryPresenter.prepareFailView("Selected playlist has no songs to export.");
+                    return;
+                }
+                exportExecutor.submit(new Runnable() {
+                    @Override
+                    public void run() {
+                        libraryExportController.execute(playlist);
+                    }
+                });
+            });
+        }
         return this;
+    }
+
+    private Playlist resolveLibraryPlaylistForExport(String playlistId) {
+        final String userId = userDataAccessObject.getCurrentUserId();
+        if (userId == null || playlistId == null || playlistId.trim().isEmpty()) {
+            return null;
+        }
+        if (LibraryInputBoundary.LIKED_SONGS_ID.equals(playlistId)) {
+            final List<Song> liked =
+                    new PlaylistBackedLikedSongsDAO(playlistDataAccessObject)
+                            .getLikedSongs(userId);
+            return new Playlist(playlistId, "Liked Songs", liked);
+        }
+        return playlistDataAccessObject.getPlaylistById(userId, playlistId);
+    }
+
+    private void openGeneratePlaylistScreen(boolean preferSelection) {
+        if (generatePlaylistView == null) {
+            return;
+        }
+        generatePlaylistView.clearResults();
+        refreshGeneratePlaylistSourceOptions(preferSelection);
+        viewManagerModel.setState(GeneratePlaylistViewModel.VIEW_NAME);
+        viewManagerModel.notifyViewChanged();
     }
 
     /**
      * Refreshes the seed-source dropdown whenever the user opens the generator.
-     * The app's saved playlists are the source of truth for imported and generated
-     * playlists; Spotify's library browser remains a separate import workflow.
+     * Pre-selects Selected Songs when invoked from the selection menu or when multiple
+     * rows are highlighted, otherwise prefers a filtered view, open playlist, or Liked Songs.
      */
-    private void refreshGeneratePlaylistSourceOptions() {
+    private void refreshGeneratePlaylistSourceOptions(boolean preferSelection) {
         if (generatePlaylistView == null) {
             return;
         }
 
         final List<GeneratePlaylistSourceOption> options = new ArrayList<>();
+        String defaultId = GeneratePlaylistSourceOption.LIKED_SONGS_SOURCE_ID;
+
+        final List<Song> selectedSongs = getSelectedSongsFromCollectionView();
+        if (!selectedSongs.isEmpty()) {
+            options.add(new GeneratePlaylistSourceOption(
+                    GeneratePlaylistSourceOption.SELECTED_SOURCE_ID,
+                    "Selected Songs (" + selectedSongs.size() + " tracks)"));
+            if (preferSelection || selectedSongs.size() > 1) {
+                defaultId = GeneratePlaylistSourceOption.SELECTED_SOURCE_ID;
+            }
+        }
+
+        final List<Song> visibleSongs = getVisibleSongsFromCollectionView();
+        final String activePlaylistId = songCollectionViewModel == null
+                ? ""
+                : songCollectionViewModel.getState().getActivePlaylistId();
+        final boolean filterActive = songCollectionView != null
+                && songCollectionView.isFilterActive();
+
+        if (!visibleSongs.isEmpty() && (filterActive
+                || activePlaylistId == null || activePlaylistId.isEmpty())) {
+            final String label = filterActive
+                    ? "Filtered View (" + visibleSongs.size() + " tracks)"
+                    : "Current Song Collection (" + visibleSongs.size() + " tracks)";
+            options.add(new GeneratePlaylistSourceOption(
+                    GeneratePlaylistSourceOption.CURRENT_VIEW_SOURCE_ID, label));
+            if (defaultId.equals(GeneratePlaylistSourceOption.LIKED_SONGS_SOURCE_ID)) {
+                defaultId = GeneratePlaylistSourceOption.CURRENT_VIEW_SOURCE_ID;
+            }
+        }
+
         options.add(new GeneratePlaylistSourceOption(
                 GeneratePlaylistSourceOption.LIKED_SONGS_SOURCE_ID,
                 "Liked Songs"));
-
-        if (songCollectionViewModel != null && songCollectionView != null) {
-            final List<Song> currentSongs =
-                    songCollectionViewModel.getState().getSourceSongs();
-            if (currentSongs != null && !currentSongs.isEmpty()) {
-                final String activePlaylistId =
-                        songCollectionViewModel.getState().getActivePlaylistId();
-                if (activePlaylistId == null || activePlaylistId.isEmpty()) {
-                    options.add(new GeneratePlaylistSourceOption(
-                            GeneratePlaylistSourceOption.CURRENT_VIEW_SOURCE_ID,
-                            "Current Song Collection (" + currentSongs.size() + " tracks)"));
-                }
-
-                final int[] selectedRows =
-                        songCollectionView.getSelectedModelRowIndices();
-                if (selectedRows != null && selectedRows.length > 0) {
-                    options.add(new GeneratePlaylistSourceOption(
-                            GeneratePlaylistSourceOption.SELECTED_SOURCE_ID,
-                            "Selected Songs (" + selectedRows.length + " tracks)"));
-                }
-            }
-        }
 
         final String userId = userDataAccessObject.getCurrentUserId();
         if (userId != null && !userId.trim().isEmpty()) {
@@ -602,11 +696,14 @@ public class AppBuilder {
                 options.add(new GeneratePlaylistSourceOption(
                         playlist.getId(),
                         playlist.getName() + " (" + playlist.size() + " tracks)"));
+                if (defaultId.equals(GeneratePlaylistSourceOption.LIKED_SONGS_SOURCE_ID)
+                        && playlist.getId().equals(activePlaylistId)) {
+                    defaultId = playlist.getId();
+                }
             }
         }
 
-        generatePlaylistView.setSourceOptions(
-                options, GeneratePlaylistSourceOption.LIKED_SONGS_SOURCE_ID);
+        generatePlaylistView.setSourceOptions(options, defaultId);
     }
 
     /**
@@ -631,27 +728,11 @@ public class AppBuilder {
         }
 
         if (GeneratePlaylistSourceOption.CURRENT_VIEW_SOURCE_ID.equals(sourceId)) {
-            if (songCollectionViewModel == null) {
-                return Collections.emptyList();
-            }
-            final List<Song> currentSongs =
-                    songCollectionViewModel.getState().getSourceSongs();
-            return currentSongs == null ? Collections.<Song>emptyList() : currentSongs;
+            return getVisibleSongsFromCollectionView();
         }
 
         if (GeneratePlaylistSourceOption.SELECTED_SOURCE_ID.equals(sourceId)) {
-            if (songCollectionViewModel == null || songCollectionView == null) {
-                return Collections.emptyList();
-            }
-            final List<Song> currentSongs =
-                    songCollectionViewModel.getState().getSourceSongs();
-            final List<Song> selectedSongs = new ArrayList<>();
-            for (int row : songCollectionView.getSelectedModelRowIndices()) {
-                if (row >= 0 && row < currentSongs.size()) {
-                    selectedSongs.add(currentSongs.get(row));
-                }
-            }
-            return selectedSongs;
+            return getSelectedSongsFromCollectionView();
         }
 
         for (Playlist playlist : playlistDataAccessObject.getPlaylists(userId)) {
@@ -683,8 +764,8 @@ public class AppBuilder {
     }
 
     /**
-     * Adds the Analyze Tracks Use Case: the "Analyze Tracks" button charts the tracks
-     * currently shown in the Song Collection View (after any filter is applied).
+     * Adds the Analyze Tracks Use Case: the "Analyze Tracks" button charts the selected
+     * tracks when multiple rows are selected, or all visible tracks otherwise.
      * Must be called after {@link #addLoggedInView()}, {@link #addSongCollectionView()}
      * and {@link #addAnalyzeTracksView()}.
      *
@@ -701,6 +782,10 @@ public class AppBuilder {
                 new Supplier<List<Song>>() {
                     @Override
                     public List<Song> get() {
+                        final List<Song> selected = getSelectedSongsFromCollectionView();
+                        if (selected.size() > 1) {
+                            return selected;
+                        }
                         return getVisibleSongsFromCollectionView();
                     }
                 });
@@ -714,6 +799,13 @@ public class AppBuilder {
         return this;
     }
 
+    private List<Song> getSelectedSongsFromCollectionView() {
+        if (songCollectionView == null || songCollectionViewModel == null) {
+            return Collections.emptyList();
+        }
+        return songsAtIndices(songCollectionView.getSelectedModelRowIndices());
+    }
+
     /**
      * Returns the songs currently visible in the Song Collection View, in display order,
      * after any filter is applied.
@@ -722,14 +814,59 @@ public class AppBuilder {
         if (songCollectionView == null || songCollectionViewModel == null) {
             return Collections.emptyList();
         }
+        return songsAtIndices(songCollectionView.getVisibleModelRowIndices());
+    }
+
+    private List<Song> songsAtIndices(int[] indices) {
         final List<Song> source = songCollectionViewModel.getState().getSourceSongs();
-        final List<Song> visible = new ArrayList<>();
-        for (int row : songCollectionView.getVisibleModelRowIndices()) {
+        final List<Song> result = new ArrayList<>();
+        for (int row : indices) {
             if (row >= 0 && row < source.size()) {
-                visible.add(source.get(row));
+                result.add(source.get(row));
             }
         }
-        return visible;
+        return result;
+    }
+
+    private void openFirstSelectedSongInSpotify() {
+        final List<Song> selected = getSelectedSongsFromCollectionView();
+        if (selected.isEmpty() || !Desktop.isDesktopSupported()) {
+            return;
+        }
+        final String spotifyId = selected.get(0).getSpotifyId();
+        if (spotifyId.isEmpty()) {
+            return;
+        }
+        try {
+            Desktop.getDesktop().browse(new URI("https://open.spotify.com/track/" + spotifyId));
+        } catch (Exception ex) {
+            // Ignore browser launch errors gracefully.
+        }
+    }
+
+    private void copySelectedSongsToClipboard() {
+        final List<Song> selected = getSelectedSongsFromCollectionView();
+        if (selected.isEmpty()) {
+            return;
+        }
+        final StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < selected.size(); i++) {
+            final Song song = selected.get(i);
+            if (i > 0) {
+                sb.append('\n');
+            }
+            sb.append(song.getTitle())
+                    .append(" - ")
+                    .append(String.join(", ", song.getArtists()));
+            if (!song.getSpotifyId().isEmpty()) {
+                sb.append(" (https://open.spotify.com/track/")
+                        .append(song.getSpotifyId())
+                        .append(')');
+            }
+        }
+        Toolkit.getDefaultToolkit()
+                .getSystemClipboard()
+                .setContents(new StringSelection(sb.toString()), null);
     }
 
     public JFrame build() {

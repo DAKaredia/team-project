@@ -38,21 +38,8 @@ public class ConnectSpotifyInteractor
         try {
             SpotifyConnection connection = connectionDAO.get(userId);
 
-            // Reuse an existing valid connection.
-            if (connection != null && !connection.isExpired()) {
-                presenter.prepareSuccessView(
-                        connection.getDisplayName());
-                return;
-            }
-
-            // Refresh an expired connection when possible.
-            if (connection != null
-                    && connection.getRefreshToken() != null) {
-
-                connection = spotifyOAuthService.refresh(connection);
-
-            } // A refresh token cannot grant new permissions. If this saved
-// connection lacks the export scope, run OAuth again to request it.
+            // A refresh token cannot grant new permissions. If this saved
+            // connection lacks the export scope, run OAuth again to request it.
             if (connection != null && hasExportScope(connection.getScope())
                     && !connection.isExpired()) {
                 presenter.prepareSuccessView(connection.getDisplayName());
